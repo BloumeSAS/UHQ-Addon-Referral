@@ -1,0 +1,24 @@
+{
+  "name": "Referral",
+  "version": "1.0.0",
+  "description": "Parrainage et affiliation : lien et code personnels, commission créditée sur le solde Wallet à chaque commande des filleuls, bonus de bienvenue, délai de protection et suivi complet.",
+  "icon": "Share2",
+  "author": { "name": "Bloume SAS", "email": "contact@bloume.fr", "url": "https://bloume.fr" },
+  "homepage": "https://github.com/BloumeSAS/UHQ-Addon-Referral",
+  "license": "MIT",
+  "repository": "https://github.com/BloumeSAS/UHQ-Addon-Referral",
+  "translations": {
+    "fr": { "addon.referral.nav": "Parrainage", "addon.referral.admin": "Parrainage (admin)" },
+    "en": { "addon.referral.nav": "Referral", "addon.referral.admin": "Referral (admin)" }
+  },
+  "pages": [
+    { "path": "/", "label": "addon.referral.nav", "icon": "Share2", "showInNavbar": true, "adminOnly": false },
+    { "path": "/admin", "label": "addon.referral.admin", "icon": "Gift", "showInNavbar": true, "adminOnly": true }
+  ],
+  "slots": [
+    { "zone": "topbar", "label": "addon.referral.nav", "icon": "Share2", "page": "/", "adminOnly": false }
+  ],
+  "widgets": [],
+  "auth": { "passJwt": true, "passUserInfo": true },
+  "backup": { "exportEndpoint": "/api/backup/export", "importEndpoint": "/api/backup/import", "authHeader": "X-Panel-Key" }
+}

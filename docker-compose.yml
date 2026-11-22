@@ -1,0 +1,30 @@
+# ─── Développement local ──────────────────────────────────────────────────────
+# Lance l'addon referral précompilé (après npm run build dans api/ et web/)
+# Pour le hot-reload, préférer :
+#   cd api && npm run start:dev  (NestJS :3108)
+#   cd web && npm run dev        (Vite :5175)
+
+services:
+  referral:
+    build: .
+    container_name: uhq-addon-referral
+    restart: unless-stopped
+    ports:
+      - "3108:3108"
+    environment:
+      PORT:          3108
+      PANEL_URL:     http://host.docker.internal:8000
+      DB_PATH:       /app/data/referral-data.json
+      NODE_ENV:      production
+      # PANEL_API_KEY: votre-clé-api-panel
+    volumes:
+      - referral_data:/app/data
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://localhost:3108/uhq-manifest.json"]
+      interval: 30s
+      timeout:  5s
+      retries:  3
+
+volumes:
+  referral_data:
+    driver: local
