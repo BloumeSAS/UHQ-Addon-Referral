@@ -1,44 +1,88 @@
-# UHQ Referral — addon de parrainage pour UHQ Panel OS
+<div align="center">
 
-Vos clients parrainent leurs amis et gagnent du **solde Wallet** à chaque commande de leurs filleuls.
+# 🤝 UHQ Referral Add-on
 
-> **Free Addon by [Bloume SAS](https://bloume.fr)** — licence MIT. Documentation : <https://uhq-panel-os-docs.bloume.fr/addons/official/referral>
+**Your customers recruit for you: referral links with commissions paid to their Wallet balance.**
 
-**Dépend de** : addons **Wallet** (versement) et **Orders ≥ 1.6** (flux de commandes, `GET /api/internal/orders-feed`).
+Official free add-on for [UHQ Panel OS](https://github.com/BloumeSAS/UHQ-Panel-OS) — by [Bloume SAS](https://bloume.fr)
 
-## Fonctionnement
+[![Release](https://img.shields.io/github/v/release/BloumeSAS/UHQ-Addon-Referral?color=f97316)](https://github.com/BloumeSAS/UHQ-Addon-Referral/releases/latest)
+[![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
+[![Docs](https://img.shields.io/badge/docs-online-0ea5e9)](https://uhq-panel-os-docs.bloume.fr/addons/official/referral)
+[![Video](https://img.shields.io/badge/video-YouTube-red?logo=youtube)](https://youtu.be/15SLX4HXQwE)
 
-1. Chaque client a un code et un lien (`…/addon-proxy/referral/r/CODE`).
-2. Le lien mémorise le code dans le navigateur ; une fois connecté, la page « Parrainage » l'applique automatiquement (ou saisie manuelle).
-3. Toutes les minutes, l'addon lit les commandes modifiées d'Orders (lecture seule), crée les commissions des commandes payées et annule celles des commandes annulées.
-4. Après le délai de protection (`hold_days`, 7 par défaut), la commission est versée sur le Wallet du parrain.
+🇬🇧 English · [🇫🇷 Français](README.fr.md)
 
-## Garde-fous
+</div>
 
-- Pas d'auto-parrainage ni de boucle (A→B, B→A) ; nouveaux clients seulement (réglable).
-- Commissions idempotentes par commande ; plafonds par filleul et par parrain ; commande minimum.
-- Versement : l'état `paying` est écrit sur disque **avant** l'appel au Wallet. Résultat incertain → `review` (jamais rejoué automatiquement).
-- E-mails des filleuls masqués côté client (`ma***@exemple.fr`).
+---
 
-## Variables d'environnement
+## Features
 
-| Variable | Défaut | Rôle |
-|---|---|---|
-| `PORT` | `3108` | Port d'écoute |
-| `PANEL_URL` / `PANEL_API_KEY` | — | Vérification des jetons, e-mails, appels internes |
-| `WALLET_URL` | — | Addon Wallet |
-| `ORDERS_URL` | — | Addon Orders |
-| `DB_PATH` | `./referral-data.json` | Fichier de données |
+- Personal, customisable referral code and link
+- Commission as a percentage and / or fixed amount, on shop orders and / or top-ups
+- Welcome bonus for the referred customer
+- Protection delay before payout, caps per referral and per referrer
+- Anti-abuse: no self-referral, no loops, new customers only by default
+- Payouts never replayed blindly: uncertain results go to manual review
 
-## Développement
+▶️ **Video — install, test and tour:** https://youtu.be/15SLX4HXQwE
+
+## Requirements
+
+- UHQ Panel OS (latest version recommended)
+- Wallet add-on
+- Orders ≥ 1.6 add-on
+
+## Installation
+
+### Bundled (recommended)
+
+The add-on is already included in the UHQ Panel OS image. In the panel, open **Extensions**, find **Referral** and click **Enable**. Nothing else to configure: the panel starts it as an internal process and serves it under `/addon-proxy/referral/`.
+
+### Standalone (Docker)
+
+```bash
+docker run -d --name uhq-addon-referral -p 3108:3108 \
+  -e PANEL_URL=https://panel.example.com \
+  -e PANEL_API_KEY=your-panel-api-key \
+  -v uhq-addon-referral:/app/data \
+  ghcr.io/bloumesas/uhq-addon-referral:latest
+```
+
+Then add its URL in **Extensions → Add an add-on**.
+
+## Configuration
+
+| Variable | Description |
+|---|---|
+| `PORT` | Listening port (default `3108`) |
+| `PANEL_URL` | Panel URL (token verification, panel API) |
+| `PANEL_API_KEY` | Panel API key (Settings → API key): backups, e-mails, add-on to add-on calls |
+| `DB_PATH` | Data file (JSON) |
+| `WALLET_URL` | Wallet add-on URL |
+| `ORDERS_URL` | Orders add-on URL |
+| `NODE_ENV` | `production` or `development` |
+
+## Security
+
+Every request is verified by the panel (`/api/panel/security/me`): roles are never read from the token alone. Add-on to add-on calls and backups require the panel API key (`X-Panel-Key`, constant-time comparison). Report vulnerabilities privately — see the [UHQ Panel OS security policy](https://github.com/BloumeSAS/UHQ-Panel-OS/blob/main/SECURITY.md).
+
+## Development
 
 ```bash
 npm run install:all
 cd api && npm run start:dev   # API :3108
-cd web && npm run dev         # Vite :5178
-npm run build
+cd web && npm run dev         # Vite dev server
+npm run build                 # web + api
 ```
 
-## API interne
+When bundled in the panel image, the web app is built with `--base="/addon-proxy/referral/"`.
 
-`POST /api/internal/claim` (`X-Panel-Key`) — `{ "user_id", "user_email", "code" }` rattache un client à un parrain depuis un autre outil.
+## Documentation
+
+https://uhq-panel-os-docs.bloume.fr/addons/official/referral
+
+## License
+
+[MIT](LICENSE) © [Bloume SAS](https://bloume.fr)
