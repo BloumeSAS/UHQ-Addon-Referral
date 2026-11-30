@@ -5,6 +5,7 @@ import { PanelMailClient } from './mail.client';
 import { FeedOrder, OrdersClient } from './orders.client';
 import { Entry, Referral, ReferralSettings, StoreService } from './store.service';
 import { WalletClient } from './wallet.client';
+import { own, safeKey, stripTrailingSlashes } from '../common/own';
 
 const DAY = 86_400_000;
 const CODE_ALPHABET = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
@@ -48,7 +49,7 @@ export class ReferralService implements OnModuleInit, OnModuleDestroy {
 
   /** Crée au besoin le code de parrainage d'un utilisateur (8 caractères sans ambiguïté : ni 0/O ni 1/I). */
   ensureReferrer(user: { id: string; email: string }) {
-    const cur = this.store.data.referrers[user.id];
+    const cur = own(this.store.data.referrers, user.id);
     if (cur) {
       if (cur.email !== user.email && user.email) { cur.email = user.email; this.store.persist(); }
       return cur;
@@ -56,7 +57,7 @@ export class ReferralService implements OnModuleInit, OnModuleDestroy {
     let code = '';
     do { code = Array.from({ length: 8 }, () => CODE_ALPHABET[randomInt(CODE_ALPHABET.length)]).join(''); } while (this.codeTaken(code));
     const r = { user_id: user.id, email: user.email, code, custom: false, created_at: new Date().toISOString() };
-    this.store.data.referrers[user.id] = r;
+    this.store.data.referrers[safeKey(user.id)] = r;
     this.store.persist();
     return r;
   }
@@ -94,7 +95,7 @@ export class ReferralService implements OnModuleInit, OnModuleDestroy {
     if (back && back.referrer_id === user.id) throw new BadRequestException('LOOP');
     if (!opts.manual && !this.settings.allow_existing_customers && this.hasPaidOrder(user.id)) throw new BadRequestException('NOT_NEW_CUSTOMER');
     const ref: Referral = { id: randomUUID(), referrer_id: referrer.user_id, referee_id: user.id, referee_email: user.email, code, at: new Date().toISOString(), manual: !!opts.manual };
-    this.store.data.referrals[ref.id] = ref;
+    this.store.data.referrals[safeKey(ref.id)] = ref;
     this.store.persistNow();
     void this.mail.send('referral.joined', referrer.email, { referee: maskEmail(user.email) });
     return ref;
@@ -190,7 +191,7 @@ export class ReferralService implements OnModuleInit, OnModuleDestroy {
     if (!due.length) return;
     if (!(await this.wallet.isAvailable())) { this.logger.warn('Wallet indisponible : versements reportés.'); return; }
     for (const e of due) {
-      const seen = this.store.data.orders[e.order_id];
+      const seen = own(this.store.data.orders, e.order_id);
       if (seen && !PAID_ORDER.has(seen.s)) { e.status = 'void'; e.note = 'ORDER_CANCELLED'; this.store.persist(); continue; }
       await this.pay(e);
     }
@@ -303,7 +304,7 @@ export class ReferralService implements OnModuleInit, OnModuleDestroy {
   }
 
   private entry(id: string): Entry {
-    const e = this.store.data.entries[id];
+    const e = own(this.store.data.entries, id);
     if (!e) throw new NotFoundException('ENTRY_NOT_FOUND');
     return e;
   }
@@ -346,9 +347,9 @@ export class ReferralService implements OnModuleInit, OnModuleDestroy {
   }
 
   detach(id: string): void {
-    if (!this.store.data.referrals[id]) throw new NotFoundException('REFERRAL_NOT_FOUND');
+    if (!own(this.store.data.referrals, id)) throw new NotFoundException('REFERRAL_NOT_FOUND');
     for (const e of Object.values(this.store.data.entries)) if (e.referral_id === id && e.status === 'pending') { e.status = 'void'; e.note = 'REFERRAL_REMOVED'; }
-    delete this.store.data.referrals[id];
+    delete this.store.data.referrals[safeKey(id)];
     this.store.persistNow();
   }
 
@@ -360,7 +361,7 @@ export class ReferralService implements OnModuleInit, OnModuleDestroy {
     num('max_total_per_referrer', 0, 10_000_000); num('hold_days', 0, 365); num('referee_bonus', 0, 10000);
     for (const k of ['enabled', 'allow_custom_code', 'allow_existing_customers'] as const) if (typeof dto[k] === 'boolean') next[k] = dto[k] as boolean;
     if (dto.applies_to && ['shop', 'topup', 'both'].includes(dto.applies_to)) next.applies_to = dto.applies_to;
-    if (typeof dto.panel_url === 'string') next.panel_url = /^https?:\/\/[^\s]+$/.test(dto.panel_url.trim()) ? dto.panel_url.trim().replace(/\/+$/, '') : '';
+    if (typeof dto.panel_url === 'string') next.panel_url = /^https?:\/\/[^\s]+$/.test(dto.panel_url.trim()) ? stripTrailingSlashes(dto.panel_url.trim()) : '';
     this.store.data.settings = next;
     this.store.persistNow();
     return next;

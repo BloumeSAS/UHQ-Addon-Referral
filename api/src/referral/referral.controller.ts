@@ -52,7 +52,7 @@ export class ReferralController {
   @Get('admin/referrals')
   async referrals(@Req() req: Request, @Query('q') q?: string, @Query('limit') limit?: string, @Query('offset') offset?: string) {
     await this.auth.requireAdmin(req);
-    return this.svc.listReferrals({ q: q?.slice(0, 80), limit: limit ? Number(limit) : undefined, offset: offset ? Number(offset) : undefined });
+    return this.svc.listReferrals({ q: (typeof q === 'string' ? q.slice(0, 80) : undefined), limit: limit ? Number(limit) : undefined, offset: offset ? Number(offset) : undefined });
   }
 
   @Post('admin/referrals')
@@ -78,7 +78,7 @@ export class ReferralController {
     @Query('limit') limit?: string, @Query('offset') offset?: string,
   ) {
     await this.auth.requireAdmin(req);
-    return this.svc.listEntries({ status, type, q: q?.slice(0, 80), limit: limit ? Number(limit) : undefined, offset: offset ? Number(offset) : undefined });
+    return this.svc.listEntries({ status, type, q: (typeof q === 'string' ? q.slice(0, 80) : undefined), limit: limit ? Number(limit) : undefined, offset: offset ? Number(offset) : undefined });
   }
 
   @Post('admin/entries/:id/:action')
